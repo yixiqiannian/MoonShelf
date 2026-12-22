@@ -34,7 +34,7 @@ window.shelfPreview=async(path,verb,payload)=>{
   }
   return {added,updated:0,skipped:payload.items.length-added,archived:0}
  }
- if(path==='sources')return {feeds:[],oauth:{feishu:{redirect:'http://127.0.0.1:8080/api/oauth/feishu/callback'},baidu:{redirect:'http://127.0.0.1:8080/api/oauth/baidu/callback'}}}
+ if(path==='sources')return {feeds:[],oauth:{feishu:{redirect:'http://127.0.0.1:6173/api/oauth/feishu/callback'},baidu:{redirect:'http://127.0.0.1:6173/api/oauth/baidu/callback'}}}
  throw Error('离线预览仅使用示例数据。连接真实平台请运行完整项目。')
 }
 })()

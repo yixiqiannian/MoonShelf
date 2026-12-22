@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 HERE=Path(__file__).resolve().parent
 TYPES={"html":"text/html","css":"text/css","js":"text/javascript","svg":"image/svg+xml","ico":"image/x-icon"}
-PORT=int(os.getenv("FRONTEND_PORT","8080"))
-API_PORT=int(os.getenv("BACKEND_PORT","8081"))
+PORT=int(os.getenv("FRONTEND_PORT","6173"))
+API_PORT=int(os.getenv("BACKEND_PORT","6174"))
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         # In particular, don't print OAuth codes or query parameters.

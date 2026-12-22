@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / '.env')
 DATA = Path(os.getenv("MOONSHELF_DATA", ROOT / "data")).resolve()
-PUBLIC = os.getenv("PUBLIC_URL", "http://127.0.0.1:8080").rstrip("/")
+PUBLIC = os.getenv("PUBLIC_URL", "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "6173")).rstrip("/")
 DAYS = min(180, max(1, int(os.getenv("SESSION_DAYS", "60"))))
 
 @contextmanager

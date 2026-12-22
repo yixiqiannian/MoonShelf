@@ -14,8 +14,8 @@ load_dotenv(BASE/".env")
 PY=sys.executable
 
 def main():
-    port=int(os.getenv("BACKEND_PORT","8081"))
-    web=int(os.getenv("FRONTEND_PORT","8080"))
+    port=int(os.getenv("BACKEND_PORT","6174"))
+    web=int(os.getenv("FRONTEND_PORT","6173"))
     if web==port:
         raise SystemExit("前端和后端不能共用端口")
     url=f"http://127.0.0.1:{web}"

@@ -12,10 +12,10 @@
 | --- | --- |
 | Windows 10 / 11 | 双击 start.cmd，或在 PowerShell 执行 .\start.cmd |
 | Linux / macOS | 在终端执行 bash start.sh |
-| 远程 Linux，使用 SSH 转发 | 执行 bash start.sh --no-browser，在本机用 ssh -N -L 8080:127.0.0.1:8080 用户名@服务器，打开下方网址 |
+| 远程 Linux，使用 SSH 转发 | 执行 bash start.sh --no-browser，在本机用 ssh -N -L 6173:127.0.0.1:6173 用户名@服务器，打开下方网址 |
 
 1. 脚本创建 .venv，安装依赖。首次启动在终端创建唯一账号和至少 10 位的密码。输入密码时不会回显。没有默认密码或网页注册入口。
-2. 前端运行在 [http://127.0.0.1:8080](http://127.0.0.1:8080)，通过同源 /api/ 转发到 127.0.0.1:8081。请使用配置中的同一主机名，localhost 和 127.0.0.1 不共用登录信息。
+2. 前端运行在 [http://127.0.0.1:6173](http://127.0.0.1:6173)，通过同源 /api/ 转发到 127.0.0.1:6174。请使用配置中的同一主机名，localhost 和 127.0.0.1 不共用登录信息。
 3. 登录后点「批量导入」。可先用「粘贴链接」验证，默认不会向新库写入演示数据。在主窗口按 Ctrl+C 结束两个服务。
 
 首次启动后若要重置密码，在项目根目录运行虚拟环境的 Python。Windows 执行 .venv\Scripts\python.exe -m backend.storage --reset，Linux 执行 .venv/bin/python -m backend.storage --reset。操作会注销所有本地登录设备，不会删除收藏。
@@ -79,17 +79,17 @@ B 站和网盘的网页读取依赖当前登录状态和网页实现，可能受
 python3 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements.txt
 .venv/bin/python -m backend.storage
-.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8081 --workers 1 --no-access-log
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 6174 --workers 1 --no-access-log
 ~~~
 
 另开终端启动前端代理。
 
 ~~~bash
 .venv/bin/python frontend/serve.py
-curl http://127.0.0.1:8080/api/health
+curl http://127.0.0.1:6173/api/health
 ~~~
 
-本机启动器使用 FRONTEND_PORT 和 BACKEND_PORT 环境变量，默认分别为 8080 和 8081。改前端端口后记得修改 PUBLIC_URL。生产模式建议前端和 API 使用同一域名，浏览器始终请求相对地址 /api/，后端仅监听本机。请保持单个 API worker，设备码和登录限流状态保存在进程内。
+本机启动器使用 FRONTEND_PORT 和 BACKEND_PORT 环境变量，默认分别为 6173 和 6174。已有 .env 会保留原有配置。更改本机端口时，请同步更新 .env 中已设置的 PUBLIC_URL，以及开放平台登记的本机回调地址。生产模式建议前端和 API 使用同一域名，浏览器始终请求相对地址 /api/，后端仅监听本机。请保持单个 API worker，设备码和登录限流状态保存在进程内。
 
 ### Linux 服务器示例
 
@@ -114,10 +114,10 @@ sudo -u moonshelf .venv/bin/python -m backend.storage
 sudo systemctl daemon-reload
 sudo systemctl enable --now moonshelf
 sudo nginx -t && sudo systemctl reload nginx
-curl http://127.0.0.1:8081/api/health
+curl http://127.0.0.1:6174/api/health
 ~~~
 
-执行 sudoedit 时，把 PUBLIC_URL 改为实际 HTTPS 站点地址，Nginx 中同步替换示例域名和证书路径。Nginx 仅发布前端静态文件，不能把项目根目录设为网站根目录。检查服务用 sudo systemctl status moonshelf 和 sudo journalctl -u moonshelf -n 100。公网无需暴露 8081。
+执行 sudoedit 时，把 PUBLIC_URL 改为实际 HTTPS 站点地址，Nginx 中同步替换示例域名和证书路径。Nginx 仅发布前端静态文件，不能把项目根目录设为网站根目录。检查服务用 sudo systemctl status moonshelf 和 sudo journalctl -u moonshelf -n 100。公网无需暴露 6174。
 
 ## 6. 数据和备份
 
