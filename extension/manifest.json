@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "MoonShelf 收集助手",
+  "description": "从当前页面收集收藏与正文，在自己的 MoonShelf 中预览后导入。",
+  "version": "0.1.0",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {"default_title": "收藏到 MoonShelf", "default_popup": "popup.html"}
+}

@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+body{font:13px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#282925;margin:0;padding:18px;width:304px}
+h2{margin:0 0 9px;letter-spacing:-.4px;font-size:19px}p{color:#6d6e68;margin:8px 0 12px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;background:white;border:1px solid #deded9;color:inherit;padding:8px 11px;border-radius:7px;margin-bottom:7px;width:100%}button:hover{filter:brightness(.96)}button:disabled{opacity:.45}
+.primary{background:#252521;color:white}hr{border:0;border-top:1px solid #eee;margin:13px 0}
+.row{display:flex;gap:7px}#result{color:#4b6773}small{display:block;color:#8a8a84;overflow-wrap:anywhere}#connect{border:1px solid #e0e2dc;border-radius:9px;padding:10px 11px;margin-bottom:12px}input{font:inherit;font-size:12px;width:100%;border:0;background:#f7f8f6;border-radius:5px;box-sizing:border-box;padding:6px}
+</style></head><body>
+<h2>MoonShelf</h2>
+<div id="collect"><p id="description"></p>
+<button id="scan" class="primary">收集当前页面</button>
+<button id="visible">仅收集已显示的条目</button>
+<button id="choice">保存选中文字</button>
+<small>暂存于本次浏览器会话。回到收藏库后再次打开扩展即可导入。</small></div>
+<div id="receiver" hidden><p>核对接收地址后再发送。收藏库将要求你逐条确认。</p>
+<div id="connect"><strong id="target"></strong></div><button id="send" class="primary">发送到此收藏库</button></div>
+<hr><p id="total"></p><div class="row"><button id="export">导出 JSON</button><button id="clear">清空暂存</button></div>
+<div id="result" role="status"></div>
+<script src="collect.js"></script><script src="popup.js"></script>
+</body></html>

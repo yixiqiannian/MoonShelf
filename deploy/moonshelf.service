@@ -1,0 +1,22 @@
+[Unit]
+Description=MoonShelf API
+After=network-online.target
+
+[Service]
+Type=simple
+User=moonshelf
+Group=moonshelf
+WorkingDirectory=/opt/moonshelf
+ExecStart=/opt/moonshelf/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8081 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/moonshelf/data
+ProtectHome=true
+PrivateTmp=true
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=multi-user.target
