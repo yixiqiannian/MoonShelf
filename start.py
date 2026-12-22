@@ -1,17 +1,37 @@
 """Start the API and the static client as separate local processes."""
 from pathlib import Path
+import http.client
+import json
 import os
 import subprocess
 import sys
 import time
 import webbrowser
-from urllib.request import build_opener, ProxyHandler
 from dotenv import load_dotenv
 
 BASE=Path(__file__).resolve().parent
 os.chdir(BASE)
 load_dotenv(BASE/".env")
 PY=sys.executable
+
+def wait_ready(port, children):
+    deadline=time.monotonic()+30
+    while time.monotonic()<deadline:
+        if any(p.poll() is not None for p in children):
+            raise SystemExit(f"服务进程已退出，请查看错误信息或检查端口 {port}")
+        conn=http.client.HTTPConnection("127.0.0.1",port,timeout=2)
+        try:
+            conn.request("GET","/api/health")
+            with conn.getresponse() as response:
+                body=response.read()
+                if response.status==200 and json.loads(body)=={"ok":True}:
+                    return
+        except (OSError,http.client.HTTPException,ValueError):
+            pass  # The process may still be importing modules or binding the port.
+        finally:
+            conn.close()
+        time.sleep(.15)
+    raise SystemExit(f"启动超时，请检查 http://127.0.0.1:{port}/api/health")
 
 def main():
     port=int(os.getenv("BACKEND_PORT","6174"))
@@ -24,19 +44,9 @@ def main():
         subprocess.run([PY,"-m","backend.storage"],check=True)
         children.append(subprocess.Popen([PY,"-m","uvicorn","backend.main:app","--host","127.0.0.1",
                                            "--port",str(port),"--no-access-log"]))
+        wait_ready(port,children)
         children.append(subprocess.Popen([PY,"frontend/serve.py"]))
-        opener=build_opener(ProxyHandler({}))
-        for _ in range(100):
-            if any(p.poll() is not None for p in children):
-                raise SystemExit("进程退出，请查看错误信息或检查端口")
-            try:
-                with opener.open(url+"/api/health",timeout=1) as r:
-                    if r.status==200:
-                        break
-            except OSError:
-                time.sleep(.15)
-        else:
-            raise SystemExit("启动超时，请检查两个端口")
+        wait_ready(web,children)
         print(f"请访问 {url} ，按 Ctrl+C 退出",flush=True)
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)

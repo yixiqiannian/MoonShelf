@@ -1,14 +1,46 @@
 """Run with python -m unittest discover -s tests. No third-party accounts needed."""
 import hashlib
+from io import BytesIO
 import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock,patch
 from urllib.parse import parse_qs,urlsplit
 import httpx
 from fastapi.testclient import TestClient
 from backend import storage, oauth, readers, main
+from frontend.serve import Handler
+
+class Proxy(unittest.TestCase):
+    def test_client_disconnect_during_response(self):
+        # Windows can abort the connection after the headers but before the body.
+        for refused in (True,False):
+            with self.subTest(refused=refused),patch("frontend.serve.http.client.HTTPConnection") as factory:
+                api=factory.return_value
+                if refused:
+                    api.request.side_effect=ConnectionRefusedError(10061,"API starting")
+                else:
+                    res=api.getresponse.return_value
+                    res.status=200
+                    res.getheaders.return_value=[("Content-Length","11")]
+                    res.read.side_effect=[b'{"ok":true}',b'']
+                client=Mock()
+                client.makefile.return_value=BytesIO(b"GET /api/health HTTP/1.0\r\n\r\n")
+                client.sendall.side_effect=[None,ConnectionAbortedError(10053,"client disconnected")]
+                Handler(client,("127.0.0.1",62769),None)
+                self.assertEqual(client.sendall.call_count,2)
+                self.assertIn(b" 502 " if refused else b" 200 ",client.sendall.call_args_list[0].args[0])
+                api.request.assert_called_once()
+                api.close.assert_called_once()
+
+    def test_incomplete_upload_never_forwarded(self):
+        client=Mock()
+        client.makefile.return_value=BytesIO(b"POST /api/import HTTP/1.0\r\nContent-Length: 20\r\n\r\n{}")
+        with patch("frontend.serve.http.client.HTTPConnection") as factory:
+            Handler(client,("127.0.0.1",62769),None)
+            factory.assert_not_called()
+            self.assertIn(b" 400 ",client.sendall.call_args_list[0].args[0])
 
 HEAD={"X-MoonShelf":"1"}
 class App(unittest.TestCase):

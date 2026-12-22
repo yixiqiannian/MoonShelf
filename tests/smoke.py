@@ -8,7 +8,6 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -36,27 +35,21 @@ def req(path,verb='GET',data=None,cookie=""):
         c.close()
 def start_api():
     proc=launch(['-m','uvicorn','backend.main:app','--port',str(back),'--no-access-log','--log-level','warning'])
-    for _ in range(60):
-        if proc.poll() is not None:
-            raise RuntimeError("API process exited")
-        try:
-            if req('/api/health')[0]==200:
-                return proc
-        except OSError:
-            pass
-        time.sleep(.1)
-    raise RuntimeError("API not ready")
+    wait_ready(back,children)
+    return proc
 
 with tempfile.TemporaryDirectory() as directory:
     env={**os.environ,'MOONSHELF_DATA':directory,'FRONTEND_PORT':str(front),'BACKEND_PORT':str(back),'PUBLIC_URL':public}
     os.environ.update(env)
     from backend import storage
+    from start import wait_ready
     key=secrets.token_urlsafe(20)
     storage.setup()
     storage.configure("test",key)
     try:
-        launch(["frontend/serve.py"])
         api=start_api()
+        launch(["frontend/serve.py"])
+        wait_ready(front,children)
         for route in ('/','/mark.svg','/style.css','/icons.js','/app.js','/art.js','/import.js'):
             assert req(route)[0]==200,route
         assert req("/.env")[0]==404
@@ -68,12 +61,17 @@ with tempfile.TemporaryDirectory() as directory:
         assert req('/api/import','POST',dict(items=[entry]),cookie)[0]==200
         api.terminate()
         api.wait(10)
+        children.remove(api)
+        offline={"title":"未送达","url":"https://example.com/offline"}
+        status,body,_=req('/api/import','POST',dict(items=[offline]),cookie)
+        assert status==502 and str(back) in json.loads(body)['detail']
         start_api()
+        wait_ready(front,children)
         data=json.loads(req('/api/export',cookie=cookie)[1])
-        assert data[0]['body']==entry['body']
+        assert len(data)==1 and data[0]['body']==entry['body']
         assert req('/api/logout','POST',{},cookie)[0]==200
         assert req('/api/entries',cookie=cookie)[0]==401
-        print("OK: static frontend + API, login, import, restart, remembered session, export and logout")
+        print("OK: frontend + API, login, import, offline 502, restart, remembered session, export and logout")
     finally:
         for child in children:
             if child.poll() is None: child.terminate()
