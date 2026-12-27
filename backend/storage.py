@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -17,6 +18,20 @@ DATA = Path(os.getenv("MOONSHELF_DATA", ROOT / "data")).resolve()
 PUBLIC = os.getenv("PUBLIC_URL", "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "6173")).rstrip("/")
 DAYS = min(180, max(1, int(os.getenv("SESSION_DAYS", "60"))))
 
+# Local folders the owner creates per platform (bili/baidu/feishu/wechat/web/personal).
+# They are only names; items keep their folder list in entries.folder (newline separated).
+FOLDER_SOURCE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+FOLDER_NAME_MAX = 2048
+
+# Applied on every startup. Every statement must stay idempotent so old databases
+# are upgraded in place (CREATE TABLE IF NOT EXISTS never touches existing data).
+MIGRATIONS = (
+    """CREATE TABLE IF NOT EXISTS local_folders(
+      source TEXT NOT NULL,
+      name TEXT NOT NULL,
+      PRIMARY KEY(source,name))""",
+)
+
 @contextmanager
 def db():
     con = sqlite3.connect(DATA / "shelf.sqlite", timeout=10)
@@ -26,6 +41,11 @@ def db():
             yield con
     finally:
         con.close()
+
+def migrate(con):
+    """Apply schema migrations in order. Idempotent, so repeated init and old databases are safe."""
+    for statement in MIGRATIONS:
+        con.execute(statement)
 
 def setup():
     DATA.mkdir(exist_ok=True, mode=0o700, parents=True)
@@ -45,6 +65,7 @@ def setup():
         CREATE TABLE IF NOT EXISTS feeds(id INTEGER PRIMARY KEY, kind TEXT, target TEXT, recursive INTEGER,
           last_run INTEGER DEFAULT 0, UNIQUE(kind,target,recursive));
         """)
+        migrate(con)
         if not (DATA / "vault.key").exists():
             if con.execute("SELECT 1 FROM oauth LIMIT 1").fetchone():
                 raise RuntimeError("丢失 data/vault.key，请从备份恢复后启动")
@@ -64,6 +85,72 @@ def digest(value):
 
 def password(value, salt):
     return hashlib.scrypt(value.encode(), salt=salt, n=2**15, r=8, p=3, maxmem=96*1024*1024)
+
+def folder_source(value):
+    """Validate a source key used for local folders (bili/baidu/feishu/wechat/web/personal)."""
+    if not isinstance(value, str):
+        raise ValueError("目录来源必须是文本")
+    source = value.strip()
+    if not FOLDER_SOURCE.fullmatch(source):
+        raise ValueError("目录来源格式不正确")
+    return source
+
+def folder_name(value):
+    """Trim a folder name. Newlines and control characters are rejected because
+    entries.folder stores several folders separated by newlines."""
+    if not isinstance(value, str):
+        raise ValueError("目录名称必须是文本")
+    name = value.strip()
+    if not name or len(name) > FOLDER_NAME_MAX:
+        raise ValueError("目录名称长度应为 1 到 2048 字")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+        raise ValueError("目录名称不能包含控制字符")
+    return name
+
+def add_folder(source, name):
+    """Idempotently save one local folder for a platform. Returns {'source','name'}."""
+    source, name = folder_source(source), folder_name(name)
+    with db() as con:
+        con.execute("INSERT OR IGNORE INTO local_folders(source,name) VALUES(?,?)", (source, name))
+    return {"source": source, "name": name}
+
+def list_folders(source=None):
+    """Selectable folders as deduplicated [{source,name}], sorted by source then name.
+
+    Combines owner-created local_folders with folders already present on active
+    entries (entries.folder is newline separated), so folders from earlier
+    imports remain selectable for their platform. The same name under different
+    sources is kept as two entries.
+    """
+    if source is not None:
+        source = folder_source(source)
+    with db() as con:
+        local = con.execute("SELECT source,name FROM local_folders").fetchall()
+        existing = con.execute("SELECT source,folder FROM entries WHERE trash=0").fetchall()
+    seen = set()
+    result = []
+    def remember(src, name):
+        if not isinstance(src, str) or not isinstance(name, str):
+            return
+        name = name.strip()
+        if not src or not name:
+            return
+        if source is not None and src != source:
+            return
+        key = (src, name)
+        if key in seen:
+            return
+        seen.add(key)
+        result.append({"source": src, "name": name})
+    for row in local:
+        remember(row["source"], row["name"])
+    for row in existing:
+        if not isinstance(row["folder"], str):
+            continue
+        for part in row["folder"].split("\n"):
+            remember(row["source"], part)
+    result.sort(key=lambda item: (item["source"], item["name"]))
+    return result
 
 def configure(name, value):
     name = name.strip()
