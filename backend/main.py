@@ -114,8 +114,19 @@ def items(sid=Depends(session)):
 
 @app.get("/api/search")
 def search(q:str,sid=Depends(session)):
-    with db() as con:
-        return [r[0] for r in con.execute("SELECT id FROM entries WHERE instr(lower(body),lower(?))>0",(q[:150],))]
+    return catalog.search(q)
+
+class Folder(BaseModel):
+    source: str = ""
+    name: str = ""
+
+@app.get("/api/folders")
+def folders(source:str|None=None,sid=Depends(session)):
+    return catalog.list_folders(source)
+
+@app.post("/api/folders")
+def create_folder(form:Folder,sid=Depends(session)):
+    return catalog.save_folder(form.source,form.name)
 
 @app.get("/api/entries/{i}")
 def detail(i:int,sid=Depends(session)):
@@ -136,9 +147,10 @@ def remove(i:int,sid=Depends(session)):
 def export(sid=Depends(session)):
     def stream():
         with db() as con:
+            local=catalog.folder_index(con)
             yield "["
             for n,row in enumerate(con.execute("SELECT * FROM entries WHERE trash=0 ORDER BY id")):
-                item=dict(row)
+                item=catalog.shape_folder(dict(row),local)
                 if item["uid"].startswith("pan-id:"):
                     item["file_id"]=item["uid"][7:]
                 if item["uid"].startswith("pan-path:"):
