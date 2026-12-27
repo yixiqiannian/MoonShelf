@@ -61,3 +61,44 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#92938e;box-sh
 .qrpic{text-align:center}.qrpic img{height:auto;max-width:90%}
 
 @media(max-width:410px){header .demo-pill{display:none}}
+/* Collection management: folder pickers, folder bar, personal composer, multiselect */
+.folderpick{margin-top:4px}
+.folderchips,.foldlist{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.folderchips{margin-bottom:8px}
+.fchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #e2e2dd;border-radius:7px;background:#fff;font-size:12px;color:#55564f;line-height:1.5;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchip:hover{border-color:#c5c5bf;background:#fafaf8}
+.fchip.on{background:#e8eff6;border-color:#c3d5e6;color:#385573}
+.fchip input{margin:0;width:14px;height:14px}
+.newfolder{display:flex;gap:6px;align-items:center;max-width:420px}
+.newfolder input{margin-top:0;flex:1;padding:6px 10px;font-size:13px}
+.newfolder .btn{min-height:31px;padding:5px 10px;font-size:12px;flex:none}
+.folderbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:-10px 0 18px;font-size:12px}
+.folderbar-label{display:flex;align-items:center;gap:5px;color:var(--muted);margin-right:2px;font-size:12px}
+.folderbar .btn.plain{min-height:27px;padding:3px 7px;font-size:12px;gap:4px}
+.reviewfolders{margin:6px 0 14px}
+.reviewfolders .fieldlabel{margin-bottom:4px}
+.foldgroup{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.foldgroup>svg{margin-top:4px}
+.foldgroup>strong{font-size:13px;width:72px;flex:none;padding-top:2px}
+.foldgroup .folderpick{flex:1;min-width:190px;margin-top:0}
+.fieldlabel{display:block;font-weight:500;font-size:13px;margin-bottom:4px}
+.composerfold{margin-bottom:15px}
+.composer{border:1px solid var(--line);border-radius:12px;padding:16px 20px 2px;margin-bottom:22px;background:#fcfcfa}
+.composerhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.composerhead strong{font-size:15px}
+.composerhead svg{color:#56698b}
+.composer .formfoot{border-top:0;padding-top:0;margin-top:2px;padding-bottom:14px}
+.selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:-8px 0 16px;background:#f3f6fa;border:1px solid #dce6f0;border-radius:9px;font-size:13px}
+.selbar .selcount{font-weight:600;font-variant-numeric:tabular-nums}
+.selbar .btn{min-height:31px;padding:5px 10px;font-size:12px}
+.selbar .btn.danger{color:#bd4840}
+.selbar .btn.danger:hover{background:#fcf0f0}
+article.picked{border-color:#7f9fc4;box-shadow:0 0 0 2px #b9cde3}
+article.picked:hover{transform:none}
+.pick{position:absolute;left:8px;top:8px;z-index:1;width:26px;height:26px;border-radius:7px;background:#ffffffeb;border:1px solid #d9d9d3;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 3px #0001}
+.pick input{width:15px;height:15px;margin:0;pointer-events:none;accent-color:var(--strong)}
+.list .pick{left:6px;top:calc(50% - 13px)}
+article .iconbtn.dangerbtn:hover{background:#fcf0f0;color:#bd4840}
+.folder.local{color:#56698b}
+@media(max-width:620px){.toolbar [data-action=selectMode] span,.composerhead .hint{display:none}.composer{padding:14px 14px 0}.newfolder{max-width:none}.foldgroup>strong{width:64px}.selbar{margin:-4px 0 14px}}
+.fchip:has(input:checked){background:#e8eff6;border-color:#c3d5e6;color:#385573}

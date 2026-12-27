@@ -92,12 +92,15 @@ function preview(items,warning='',track=null){
  const clean=items.filter(x=>x&&typeof x==='object'&&(safeUrl(x.url)||(x.source==='feishu'&&!x.url&&typeof x.body==='string'&&x.body.trim())))
  if(!clean.length)throw Error('未找到可导入的链接或消息')
  if(clean.length>5000)throw Error('一次最多导入 5000 条，请分批处理')
- staging=clean.map(x=>({...x,source:x.url?sourceOf(x.url):'feishu',tags:Array.isArray(x.tags)?x.tags.join(','):String(x.tags||'')}))
+ staging=clean.map(x=>({...x,source:x.url?sourceOf(x.url):'feishu',tags:Array.isArray(x.tags)?x.tags.join(','):String(x.tags||''),folders:localFolders(x)}))
  feed=track
  if(clean.length<items.length)warning+=' 已跳过 '+(items.length-clean.length)+' 条无效内容。'
+ const platforms=[...new Set(staging.map(x=>x.source))]
  modal('确认导入 · '+clean.length+' 条','<form id="preview">'+(warning?'<p class="hint warning">'+E(warning)+'</p>':'')+
  '<label class="tick"><input type="checkbox" id="allrows" checked> 全选 · 已有收藏将合并，保留个人笔记</label>'+
- '<div class="review">'+staging.map((x,i)=>'<label class="tick reviewrow"><input type="checkbox" class="rowcheck" data-i="'+i+'" checked>'+providerIcon(x.source,17)+'<span>'+E(x.title||x.url||x.body.slice(0,50))+'<small>'+E(x.folder||x.url||'飞书消息')+'</small></span>'+(x.body?I('FileText',15):'')+'</label>').join('')+'</div>'+
+ '<div class="review">'+staging.map((x,i)=>'<label class="tick reviewrow"><input type="checkbox" class="rowcheck" data-i="'+i+'" checked>'+providerIcon(x.source,17)+'<span>'+E(x.title||x.url||x.body.slice(0,50))+'<small>'+E([x.folder,...localFolders(x)].filter(Boolean).join(' · ')||x.url||'飞书消息')+'</small></span>'+(x.body?I('FileText',15):'')+'</label>').join('')+'</div>'+
+ '<div class="reviewfolders"><span class="fieldlabel">为各平台选择本地文件夹（可多选，只加到对应平台的选中条目）</span>'+
+ platforms.map(s=>'<div class="foldgroup">'+providerIcon(s,17)+'<strong>'+E(providerNames[s]||s)+'</strong>'+folderPicker(s)+'</div>').join('')+'</div>'+
  field('添加统一标签（可选）','tags',state.tag,'用逗号分隔')+
  '<div class="formfoot">'+button('close','取消','','plain')+'<span class="flex"></span><button type="submit" class="btn primary" id="confirmcount">导入 '+staging.length+' 条</button></div></form>','reviewdlg')
 }
@@ -113,7 +116,7 @@ document.addEventListener('change',e=>{
 async function importForm(form,data){
  if(form.id==='preview'){
    const rows=$$('.rowcheck:checked').map(node=>staging[Number(node.dataset.i)])
-   const items=rows.map(x=>({...x,tags:[...new Set([...tags(x),...tags(data)])].join(',')}))
+   const items=rows.map(x=>mergeFolders({...x,tags:[...new Set([...tags(x),...tags(data)])].join(',')},pickedFolders(form,x.source)))
    if(!items.length)throw Error('请选择需要导入的条目')
    const result=await api('import','POST',{items,feed})
    staging=[];feed=null

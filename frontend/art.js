@@ -1,7 +1,8 @@
 // Original vector covers. They also act as local fallbacks when a source has no thumbnail.
-const providerNames = {bili:'哔哩哔哩',baidu:'百度网盘',feishu:'飞书',wechat:'微信公众号',web:'网页'}
+const providerNames = {bili:'哔哩哔哩',baidu:'百度网盘',feishu:'飞书',wechat:'微信公众号',web:'网页',personal:'个人收藏'}
 function providerIcon(id,size=18){
  const shapes={
+  personal:'<g fill="none" stroke="#6f62a8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.3 3h11.4A1.3 1.3 0 0 1 19 4.3V21l-7-4.2L5 21V4.3A1.3 1.3 0 0 1 6.3 3Z"/></g><path fill="#8b7bd8" d="m12 7.3 1.35 2.74 3.02.44-2.18 2.13.51 3.01L12 14.2l-2.7 1.42.51-3.01-2.18-2.13 3.02-.44Z"/>',
   bili:'<g fill="none" stroke="#f16d9c" stroke-width="2.15" stroke-linecap="round"><rect x="1.9" y="5.8" width="20.2" height="15.6" rx="4"/><path d="M6 2l4 4m8-4-4 4M8 12v3m8-3v3"/></g>',
   wechat:'<path fill="#16b864" d="M2 18l1-3A8 8 0 0 1 0 9c0-4 4-7 9-7s9 3 9 7-4 7-9 7l-3-.4z"/><ellipse fill="#16b864" stroke="white" stroke-width=".8" cx="16.4" cy="15" rx="7.8" ry="6.6"/><path fill="#16b864" d="m19 20 3 2-.9-3z"/><g fill="white"><circle cx="6" cy="8" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="14" cy="14" r=".9"/><circle cx="19" cy="14" r=".9"/></g>',
   baidu:'<path d="M9.5 8Q15 1 20 6q4 4-1 8l-4 2-4-4 5-2a1 1 0 1 0-1-2l-2 2z" fill="#fa4259"/><path d="M15 10q7 1 8 5c1 5-5 8-11 6L3 17Q-2 14 2 9l4-4q4-3 8 0l-4 3q-1-1-3 1l-2 3q-1 1 1 2l8 3q5 1 5-2c0-2-5-1-6-3z" fill="#2478ff"/><path d="M7 11q3-5 6 0l6 1-3 3-6-2z" fill="#53c6ff"/>',

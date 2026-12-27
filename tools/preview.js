@@ -13,23 +13,45 @@ const examples=[
 ]
 const now=Math.floor(Date.now()/1000)
 let ix=10
-let items=examples.map(([source,title,tags,folder,art,star,later,note,body],i)=>({source,title,tags,folder,art,star,later,note,body,id:i+1,created:now-[0,0,1,1,2,3,5,9,12][i]*86400-i,url:'',trash:false,visited:i%3?now-i*3600:0,updated:now-i*100,author:'示例收藏'}))
+const exampleFolders=[[ '稍后学' ],[],[ '旅行整理' ],[ '运维资料' ],[],[ '待读' ],[],[],[]]
+let items=examples.map(([source,title,tags,folder,art,star,later,note,body],i)=>({source,title,tags,folder,art,star,later,note,body,id:i+1,created:now-[0,0,1,1,2,3,5,9,12][i]*86400-i,url:'',trash:false,folders:exampleFolders[i]||[],visited:i%3?now-i*3600:0,updated:now-i*100,author:'示例收藏'}))
+let storedFolders=[{source:'personal',name:'灵感收集'},{source:'wechat',name:'待读'},{source:'bili',name:'稍后学'}]
+const splitNames=v=>String(v??'').split(/[,，]/).map(s=>s.trim()).filter(Boolean)
 window.shelfPreview=async(path,verb,payload)=>{
  if(path==='me')return {name:'Moon',configured:true,days:60}
- if(path==='entries')return items.map(x=>({...x,body_length:x.body?.length||0}))
+ if(path==='entries')return items.map(x=>({...x,folders:[...(x.folders||[])],body_length:x.body?.length||0}))
  if(path==='export')return items.filter(x=>!x.trash)
  if(path.startsWith('search?'))return items.filter(x=>x.body?.includes(decodeURIComponent(path.split('=')[1]))).map(x=>x.id)
+ if(path==='folders'){
+   if(verb==='POST'){
+     const source=String(payload?.source||'').trim(),name=String(payload?.name||'').trim()
+     if(!source||!name)throw Error('请输入文件夹名称')
+     if(!storedFolders.some(f=>f.source===source&&f.name===name))storedFolders.push({source,name})
+     return {source,name}
+   }
+   const all=storedFolders.map(f=>({...f}))
+   for(const x of items)for(const name of (x.folders||[]))if(!all.some(y=>y.source===x.source&&y.name===name))all.push({source:x.source,name})
+   return {folders:all}
+ }
  if(path.startsWith('entries/')){
    const id=Number(path.split('/')[1]),x=items.find(t=>t.id===id)
    if(verb==='DELETE')items=items.filter(t=>t.id!==id)
    if(verb==='PATCH')Object.assign(x,payload,{updated:Date.now()/1000,visited:payload.visited?Date.now()/1000:x.visited})
-   return {...x}
+   return {...x,folders:[...(x?.folders||[])]}
  }
  if(path==='import'){
   let added=0
   for(const item of payload.items){
-    if(item.url&&items.some(x=>x.url===item.url))continue
-    items.push({...item,id:ix++,source:item.source||sourceOf(item.url),created:Date.now()/1000,updated:Date.now()/1000})
+    const dup=item.url?items.find(x=>x.url===item.url):null
+    if(dup){
+      if(!dup.trash){
+        dup.tags=[...new Set([...splitNames(dup.tags),...splitNames(item.tags)])].join(',')
+        dup.folders=[...new Set([...(dup.folders||[]),...(item.folders||[])])]
+        if(item.title&&(!dup.title||dup.title===dup.url))dup.title=item.title
+      }
+      continue
+    }
+    items.push({...item,folders:[...new Set(item.folders||[])],id:ix++,source:item.source==='personal'?'personal':sourceOf(item.url),created:Date.now()/1000,updated:Date.now()/1000,trash:false})
     added++
   }
   return {added,updated:0,skipped:payload.items.length-added,archived:0}

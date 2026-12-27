@@ -4,7 +4,7 @@ const noop=()=>{}
 const elements=new Map()
 function element(s){
  if(!elements.has(s))elements.set(s,{innerHTML:'',textContent:'',focus:noop,append:noop,remove:noop,
-     insertAdjacentHTML(_,text){this.innerHTML+=text},classList:{remove:noop,add:noop}})
+     insertAdjacentHTML(_,text){this.innerHTML+=text},classList:{remove:noop,add:noop,toggle:noop}})
  return elements.get(s)
 }
 const sandbox={console,assert,URL,URLSearchParams,setTimeout:noop,location:{hash:'',search:''},
@@ -17,7 +17,7 @@ for(const name of ['frontend/icons.js','frontend/art.js','frontend/import.js','t
 async function test(){
  await new Promise(res=>setImmediate(res))
  await vm.runInContext("(async()=>{"+String.raw` assert.equal(state.items.length,9)
- assert.equal(($('#app').innerHTML.match(/class="navline/g)||[]).length,10)
+ assert.equal(($('#app').innerHTML.match(/class="navline/g)||[]).length,11)
  assert.equal(($('.cards').innerHTML.match(/<article/g)||[]).length,9)
  for(let i=0;i<6;i++)assert.match(illustration(i),/viewBox="0 0 480 204"/)
  assert.match(card({source:'bili',title:'<svg onload=bad>',id:5,created:0}),/&lt;svg onload=bad&gt;/)
@@ -59,7 +59,158 @@ async function test(){
  location.hostname='notes.feishu.cn'
  window.getSelection=()=> '一条收藏消息'
  assert.equal((await collectActive('choice')).rows[0].url,'')
+
+ // ---- collection management: folders, personal page, delete, multiselect ----
+ assert.equal(providerNames.personal,'个人收藏')
+ assert.ok(sourceFolders('personal').includes('灵感收集'))
+ assert.ok(sourceFolders('bili').includes('稍后学'))
+ assert.ok(sourceFolders('bili').includes('云原生学习'))
+ assert.deepEqual(mergeFolders({folder:'原目录',folders:['旧','旧']},['新','旧']).folders,['旧','新'])
+ assert.equal(mergeFolders({folder:'原目录'},['新']).folder,'原目录')
+ await navigate('all')
+ assert.equal(filtered().length,10)
+ const plainCard=card({id:9,source:'bili',title:'x',folder:'原目录',folders:['稍后学']})
+ assert.match(plainCard,/data-action="trash"/)
+ assert.match(plainCard,/本地文件夹：稍后学/)
+ assert.match(card({id:9,source:'bili',title:'x',folder:'原目录',folders:[]}),/原目录/)
+ assert.match(card({id:9,source:'bili',title:'x',folder:'',folders:[]}),/data-action="trash"/)
+ assert.match(folderPicker('personal',['灵感收集']),/data-source="personal"/)
+ assert.match(folderPicker('personal'),/class="newfolder-name"/)
+ assert.match(folderPicker('personal'),/data-action="newFolder"/)
+ assert.equal(pickedFolders({querySelectorAll:()=>[{value:'A',checked:true},{value:'B',checked:false}]},'personal').join(','),'A')
+ assert.equal(pickedFolders({},'personal').length,0)
+
+ // personal page: add arbitrary link with optional title/tags/notes + folder
+ const checks=[{value:'灵感收集',checked:true},{value:'待读',checked:false}]
+ await submitForm({id:'personalform',dataset:{},querySelectorAll:()=>checks},{url:'https://example.org/post?id=7#top',title:'',tags:'灵感, 测试',note:'个人链接'})
+ const personalItem=state.items.find(x=>x.url==='https://example.org/post?id=7#top')
+ assert.ok(personalItem,'personal bookmark saved')
+ assert.equal(personalItem.source,'personal')
+ assert.equal(personalItem.title,'https://example.org/post?id=7#top')
+ assert.deepEqual(personalItem.folders,['灵感收集'])
+ assert.equal(personalItem.tags,'灵感,测试')
+ assert.equal(personalItem.note,'个人链接')
+ await navigate('personal')
+ assert.equal(filtered().length,1)
+ assert.match($('#mainarea').innerHTML,/添加个人收藏/)
+ assert.match($('#mainarea').innerHTML,/id="personalform"/)
+ assert.match($('#mainarea').innerHTML,/data-source="personal"/)
+ assert.match($('#mainarea').innerHTML,/class="folderbar"/)
+ await detail(personalItem.id)
+ assert.match($('#overlay').innerHTML,/本地文件夹/)
+ assert.match($('#overlay').innerHTML,/灵感收集/)
+ closeModal()
+ // edit personal bookmark: title, tags, note, local folders
+ const editChecks=[{value:'灵感收集',checked:true},{value:'新分组',checked:true}]
+ await submitForm({id:'editor',dataset:{id:String(personalItem.id),source:'personal',personal:'1'},querySelectorAll:()=>editChecks},{title:'改过的标题',tags:'灵感',note:'改过的笔记',folder:''})
+ const edited=state.items.find(x=>x.id===personalItem.id)
+ assert.equal(edited.title,'改过的标题')
+ assert.equal(edited.note,'改过的笔记')
+ assert.deepEqual(edited.folders,['灵感收集','新分组'])
+ closeModal()
+ // edit modal markup for personal items
+ await act('edit',String(personalItem.id))
+ assert.match($('#overlay').innerHTML,/data-personal="1"/)
+ closeModal()
+ // create folders for different sources, same name allowed
+ const rec=await createFolder('personal','新分组')
+ assert.deepEqual(rec,{source:'personal',name:'新分组'})
+ const rec2=await createFolder('bili','新分组')
+ assert.deepEqual(rec2,{source:'bili',name:'新分组'})
+ assert.equal(state.folders.filter(f=>f.name==='新分组').length,2)
+ assert.ok(sourceFolders('bili').includes('新分组'))
+ assert.ok(sourceFolders('personal').includes('新分组'))
+ await assert.rejects(()=>createFolder('personal','   '))
+ await navigate('personal')
+ await act('newFolderPrompt','personal')
+ assert.match($('#overlay').innerHTML,/新建文件夹 · 个人收藏/)
+ await submitForm({id:'newfolderform',dataset:{source:'personal'}},{nfname:'通过弹窗'})
+ assert.ok(state.folders.some(f=>f.source==='personal'&&f.name==='通过弹窗'))
+ // platform page shows selectable folders (original + local) and filters by them
+ await navigate('bili')
+ assert.match($('#mainarea').innerHTML,/class="folderbar"/)
+ assert.match($('#mainarea').innerHTML,/稍后学/)
+ assert.match($('#mainarea').innerHTML,/云原生学习/)
+ assert.equal(filtered().length,2)
+ await act('folder','稍后学')
+ assert.deepEqual(filtered().map(x=>x.id),[1])
+ assert.match($('#mainarea').innerHTML,/文件夹 · 稍后学/)
+ await act('folder','稍后学')
+ assert.equal(filtered().length,2)
+ await detail(1)
+ assert.match($('#overlay').innerHTML,/本地文件夹/)
+ assert.match($('#overlay').innerHTML,/稍后学/)
+ assert.match($('#overlay').innerHTML,/云原生学习/)
+ closeModal()
+
+ // import preview: folder selectors per platform for mixed platforms
+ preview([{url:'https://www.bilibili.com/video/BV1xx411c7AB/',title:'混合B站A',folder:'B站原收藏夹'},
+          {url:'https://mp.weixin.qq.com/s/mixed',title:'混合微信'},
+          {url:'https://www.bilibili.com/video/BV1xx411c7AC/',title:'混合B站B'}])
+ const previewHtml=$('#overlay').innerHTML
+ assert.match(previewHtml,/id="preview"/)
+ assert.match(previewHtml,/data-source="bili"/)
+ assert.match(previewHtml,/data-source="wechat"/)
+ assert.match(previewHtml,/只加到对应平台的选中条目/)
+ assert.match(previewHtml,/class="newfolder-name"/)
+ assert.equal(staging.length,3)
+ staging[0].folders=['旧本地']
+ const pickedMap={bili:[{value:'稍后学',checked:true},{value:'新分组',checked:false}],wechat:[{value:'待读',checked:true}]}
+ const realAll=document.querySelectorAll
+ document.querySelectorAll=sel=>sel==='.rowcheck:checked'?[{dataset:{i:'0'}},{dataset:{i:'1'}},{dataset:{i:'2'}}]:[]
+ try{
+   await submitForm({id:'preview',querySelectorAll:sel=>{const m=/data-source="([^"]+)"/.exec(sel);return pickedMap[m?m[1]:'']||[]}},{tags:'混合'})
+ }finally{document.querySelectorAll=realAll}
+ const mixedA=state.items.find(x=>x.title==='混合B站A'),mixedB=state.items.find(x=>x.title==='混合B站B'),mixedW=state.items.find(x=>x.title==='混合微信')
+ assert.ok(mixedA&&mixedB&&mixedW)
+ assert.equal(mixedA.folder,'B站原收藏夹')
+ assert.deepEqual(mixedA.folders,['旧本地','稍后学'])
+ assert.deepEqual(mixedB.folders,['稍后学'])
+ assert.deepEqual(mixedW.folders,['待读'])
+ assert.equal(mixedA.tags,'混合')
+ assert.equal(mixedB.tags,'混合')
+
+ // multiselect delete to trash with count confirmation, cancel keeps selection, restore
+ await navigate('all')
+ const liveBefore=filtered().length
+ assert.equal(liveBefore,14)
+ await act('selectMode')
+ assert.equal(state.selecting,true)
+ assert.match($('#mainarea').innerHTML,/id="selbar"/)
+ assert.match($('#mainarea').innerHTML,/已选 0 项/)
+ const batchIds=filtered().slice(0,2).map(x=>x.id)
+ await act('detail',String(batchIds[0]))
+ assert.equal(state.selected.size,1)
+ await act('pick',String(batchIds[1]))
+ assert.equal(state.selected.size,2)
+ assert.match($('#selbar').innerHTML,/已选 2 项/)
+ assert.match($('#selbar').innerHTML,/移到回收站 2 条/)
+ await act('batchDelete')
+ assert.match($('#overlay').innerHTML,/将选中的 <strong>2<\/strong> 条收藏移到回收站/)
+ assert.match($('#overlay').innerHTML,/确认删除 2 条/)
+ await act('close')
+ assert.equal(state.selected.size,2)
+ assert.equal(state.items.filter(x=>x.trash).length,0)
+ await act('batchDelete')
+ await act('batchTrash')
+ assert.equal(state.selected.size,0)
+ assert.equal(state.selecting,false)
+ for(const i of batchIds)assert.equal(state.items.find(x=>x.id===i).trash,true)
+ assert.equal(filtered().length,liveBefore-2)
+ await navigate('trash')
+ assert.equal(filtered().length,2)
+ await act('selectMode')
+ await act('selectAll')
+ assert.equal(state.selected.size,2)
+ assert.match($('#mainarea').innerHTML,/还原 2 条/)
+ await act('batchRestore')
+ assert.match($('#overlay').innerHTML,/确认还原 2 条/)
+ await act('batchRestoreGo')
+ await navigate('trash')
+ assert.equal(filtered().length,0)
+ await navigate('all')
+ assert.equal(filtered().length,liveBefore)
 `+"})()",sandbox)
- console.log('OK: client import, renderer, detail, tags, filters, notes, queue, trash, export and extension checks')
+ console.log('OK: client import, renderer, detail, tags, filters, notes, queue, trash, export, extension, personal page, folders and multiselect checks')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
